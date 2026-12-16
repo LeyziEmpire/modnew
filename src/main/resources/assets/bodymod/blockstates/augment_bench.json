@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "bodymod:block/augment_bench"
+    }
+  }
+}

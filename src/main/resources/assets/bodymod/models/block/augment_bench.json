@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "bodymod:block/augment_bench_top",
+    "side": "bodymod:block/augment_bench_side",
+    "bottom": "bodymod:block/augment_bench_bottom"
+  }
+}

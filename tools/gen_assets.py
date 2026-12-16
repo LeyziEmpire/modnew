@@ -1,0 +1,269 @@
+#!/usr/bin/env python3
+"""Генерирует текстуры, модели, рецепты, лут и lang-файлы для мода.
+Запуск из корня проекта:  python3 tools/gen_assets.py
+Чтобы добавить имплант: допиши строку в IMPLANTS и константу в Implant.java.
+"""
+import json, os, struct, zlib
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+RES = os.path.join(ROOT, "src", "main", "resources")
+ASSETS = os.path.join(RES, "assets", "bodymod")
+DATA = os.path.join(RES, "data", "bodymod")
+MC = "minecraft:"
+
+# id, kind, accent color, EN name, RU name, EN desc, RU desc, shapeless recipe
+IMPLANTS = [
+    ("cyber_eye", "head", (60, 220, 255), "Cyber Eye", "Кибер-глаз",
+     "Night Vision", "Ночное зрение",
+     ["ender_eye", "golden_carrot", "iron_ingot", "redstone"]),
+    ("gill_implant", "head", (60, 160, 255), "Gill Implant", "Жаберный имплант",
+     "Water Breathing", "Дыхание под водой",
+     ["nautilus_shell", "prismarine_shard", "iron_ingot", "redstone"]),
+    ("neural_core", "head", (190, 90, 255), "Neural Core", "Нейроядро",
+     "Haste I, Luck I", "Спешка I, удача I",
+     ["diamond", "emerald", "redstone", "iron_ingot"]),
+
+    ("titanium_ribs", "torso", (200, 205, 215), "Titanium Ribs", "Титановые рёбра",
+     "Resistance I", "Сопротивление урону I",
+     ["iron_block", "iron_ingot", "iron_ingot", "redstone"]),
+    ("reactor_heart", "torso", (255, 70, 70), "Reactor Heart", "Реакторное сердце",
+     "Health Boost II, Regeneration I", "Прилив здоровья II, регенерация I",
+     ["golden_apple", "diamond", "redstone_block", "iron_ingot"]),
+
+    ("pistol_arm", "arm", (255, 200, 60), "Pistol Arm", "Рука-пистолет",
+     "Shoots a bullet (7 damage). Hold to autofire.", "Выстрел пулей (7 урона). Можно удерживать.",
+     ["dispenser", "iron_ingot", "iron_ingot", "gunpowder", "redstone"]),
+    ("gravity_arm", "arm", (120, 120, 255), "Gravity Arm", "Гравитационная рука",
+     "Blasts entities away. Sneak: pulls them in.", "Отталкивает всё впереди. С Shift — притягивает.",
+     ["ender_pearl", "ender_pearl", "sticky_piston", "iron_ingot", "redstone"]),
+    ("portal_arm", "arm", (60, 160, 255), "Portal Arm", "Портальная рука",
+     "Shoots blue/orange portals in turn. Sneak: close them.", "Стреляет синим/оранжевым порталом по очереди. С Shift — убрать порталы.",
+     ["ender_eye", "ender_eye", "obsidian", "diamond", "iron_ingot"]),
+    ("flame_arm", "arm", (255, 130, 30), "Flame Arm", "Огненная рука",
+     "Flamethrower. Hold to burn.", "Огнемёт. Удерживай для поджога.",
+     ["blaze_rod", "blaze_rod", "flint_and_steel", "iron_ingot", "redstone"]),
+    ("blade_arm", "arm", (220, 240, 255), "Blade Arm", "Рука-лезвие",
+     "Sweeping blade strike (9 damage).", "Размашистый удар лезвием (9 урона).",
+     ["diamond_sword", "iron_ingot", "iron_ingot", "redstone"]),
+    ("titan_arm", "arm", (255, 170, 40), "Titan Arm", "Титановая рука",
+     "Strength II, Haste I", "Сила II, спешка I",
+     ["diamond_pickaxe", "iron_block", "redstone", "blaze_powder"]),
+
+    ("spring_legs", "leg", (90, 230, 90), "Spring Legs", "Пружинные ноги",
+     "Jump Boost II, no fall damage", "Прыгучесть II, нет урона от падения",
+     ["slime_block", "piston", "piston", "iron_ingot"]),
+    ("turbo_legs", "leg", (255, 240, 80), "Turbo Legs", "Турбо-ноги",
+     "Speed I. Active: dash forward.", "Скорость I. Активно: рывок вперёд.",
+     ["iron_boots", "sugar", "sugar", "redstone", "gold_ingot"]),
+    ("rocket_legs", "leg", (255, 100, 40), "Rocket Legs", "Ракетные ноги",
+     "Active: rocket jump. No fall damage.", "Активно: ракетный прыжок. Нет урона от падения.",
+     ["firework_rocket", "firework_rocket", "iron_boots", "iron_ingot", "redstone"]),
+    ("aqua_legs", "leg", (60, 200, 220), "Aqua Legs", "Водные ноги",
+     "Dolphin's Grace", "Грация дельфина",
+     ["prismarine_crystals", "prismarine_shard", "iron_ingot", "redstone"]),
+    ("lava_legs", "leg", (255, 90, 20), "Lava Legs", "Лавовые ноги",
+     "Fire Resistance", "Огнестойкость",
+     ["magma_cream", "magma_cream", "blaze_powder", "iron_ingot", "redstone"]),
+]
+
+
+def write(path, content):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(content)
+
+
+def write_json(path, obj):
+    write(path, json.dumps(obj, indent=2, ensure_ascii=False) + "\n")
+
+
+# ---------------- PNG ----------------
+def save_png(path, rows):
+    raw = b"".join(b"\x00" + bytes(c for px in row for c in px) for row in rows)
+
+    def chunk(t, d):
+        body = t + d
+        return struct.pack(">I", len(d)) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+
+    data = (b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", 16, 16, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 9))
+            + chunk(b"IEND", b""))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(data)
+
+
+def rect(x0, y0, x1, y1):
+    return {(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)}
+
+
+def mask_and_accent(kind):
+    if kind == "head":
+        m = {(x, y) for x in range(16) for y in range(16)
+             if ((x - 7.5) / 5.5) ** 2 + ((y - 7.5) / 6.5) ** 2 <= 1}
+        return m, rect(5, 6, 10, 8)
+    if kind == "torso":
+        m = rect(4, 2, 11, 13) | rect(3, 2, 12, 4)
+        return m, rect(6, 5, 9, 8)
+    if kind == "arm":
+        m = rect(2, 6, 11, 10) | rect(11, 4, 14, 11)
+        return m, rect(6, 7, 8, 9)
+    m = rect(6, 1, 10, 10) | rect(5, 10, 13, 13)  # leg
+    return m, rect(7, 3, 8, 7)
+
+
+def icon(kind, accent):
+    mask, acc = mask_and_accent(kind)
+    rows = []
+    for y in range(16):
+        row = []
+        for x in range(16):
+            if (x, y) not in mask:
+                row.append((0, 0, 0, 0))
+                continue
+            edge = any((x + dx, y + dy) not in mask for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            if edge:
+                row.append((28, 30, 40, 255))
+            elif (x, y) in acc:
+                row.append(accent + (255,))
+            else:
+                s = 1.15 - y * 0.03
+                row.append((min(255, int(165 * s)), min(255, int(170 * s)), min(255, int(182 * s)), 255))
+        rows.append(row)
+    return rows
+
+
+def block_tex(base, border, line):
+    rows = []
+    for y in range(16):
+        row = []
+        for x in range(16):
+            if x in (0, 15) or y in (0, 15):
+                row.append(border + (255,))
+            elif line and (x in (7, 8) or y in (7, 8)):
+                row.append(line + (255,))
+            else:
+                n = ((x * 7 + y * 13) % 5) - 2
+                row.append((base[0] + n, base[1] + n, base[2] + n, 255))
+        rows.append(row)
+    return rows
+
+
+# ---------------- Ресурсы ----------------
+def main():
+    # текстуры предметов + модели
+    for iid, kind, accent, *_ in IMPLANTS:
+        save_png(os.path.join(ASSETS, "textures", "item", iid + ".png"), icon(kind, accent))
+        write_json(os.path.join(ASSETS, "models", "item", iid + ".json"),
+                   {"parent": "minecraft:item/generated", "textures": {"layer0": f"bodymod:item/{iid}"}})
+
+    # блок
+    save_png(os.path.join(ASSETS, "textures", "block", "augment_bench_top.png"),
+             block_tex((72, 78, 94), (36, 40, 52), (60, 200, 255)))
+    save_png(os.path.join(ASSETS, "textures", "block", "augment_bench_side.png"),
+             block_tex((98, 104, 120), (40, 44, 56), None))
+    save_png(os.path.join(ASSETS, "textures", "block", "augment_bench_bottom.png"),
+             block_tex((46, 50, 62), (30, 32, 42), None))
+    write_json(os.path.join(ASSETS, "models", "block", "augment_bench.json"), {
+        "parent": "minecraft:block/cube_bottom_top",
+        "textures": {
+            "top": "bodymod:block/augment_bench_top",
+            "side": "bodymod:block/augment_bench_side",
+            "bottom": "bodymod:block/augment_bench_bottom",
+        }})
+    write_json(os.path.join(ASSETS, "blockstates", "augment_bench.json"),
+               {"variants": {"": {"model": "bodymod:block/augment_bench"}}})
+    write_json(os.path.join(ASSETS, "models", "item", "augment_bench.json"),
+               {"parent": "bodymod:block/augment_bench"})
+
+    # дроп и инструмент
+    write_json(os.path.join(DATA, "loot_table", "blocks", "augment_bench.json"), {
+        "type": "minecraft:block",
+        "pools": [{
+            "rolls": 1.0, "bonus_rolls": 0.0,
+            "entries": [{"type": "minecraft:item", "name": "bodymod:augment_bench"}],
+            "conditions": [{"condition": "minecraft:survives_explosion"}]}],
+        "random_sequence": "bodymod:blocks/augment_bench"})
+    write_json(os.path.join(RES, "data", "minecraft", "tags", "block", "mineable", "pickaxe.json"),
+               {"replace": False, "values": ["bodymod:augment_bench"]})
+
+    # рецепты
+    write_json(os.path.join(DATA, "recipe", "augment_bench.json"), {
+        "type": "minecraft:crafting_shaped", "category": "misc",
+        "pattern": ["III", "RCR", "III"],
+        "key": {"I": {"item": MC + "iron_ingot"}, "R": {"item": MC + "redstone"},
+                "C": {"item": MC + "crafting_table"}},
+        "result": {"id": "bodymod:augment_bench", "count": 1}})
+    for iid, _k, _c, _en, _ru, _ed, _rd, recipe in IMPLANTS:
+        write_json(os.path.join(DATA, "recipe", iid + ".json"), {
+            "type": "minecraft:crafting_shapeless", "category": "misc",
+            "ingredients": [{"item": MC + r} for r in recipe],
+            "result": {"id": "bodymod:" + iid, "count": 1}})
+
+    # lang
+    common = {
+        "en_us": {
+            "block.bodymod.augment_bench": "Augment Bench",
+            "itemGroup.bodymod": "Body Workshop",
+            "key.categories.bodymod": "Body Workshop",
+            "key.bodymod.right_arm": "Right arm ability",
+            "key.bodymod.left_arm": "Left arm ability",
+            "key.bodymod.legs": "Legs ability",
+            "bodymod.kind.head": "Head", "bodymod.kind.torso": "Torso",
+            "bodymod.kind.arm": "Arm", "bodymod.kind.leg": "Leg",
+            "bodymod.slot.head": "Head", "bodymod.slot.torso": "Torso",
+            "bodymod.slot.left_arm": "Left arm", "bodymod.slot.right_arm": "Right arm",
+            "bodymod.slot.left_leg": "Left leg", "bodymod.slot.right_leg": "Right leg",
+            "bodymod.installed": "Installed %s -> %s",
+            "bodymod.removed_all": "All implants removed",
+            "bodymod.status.header": "=== Your implants ===",
+            "bodymod.status.line": "%s: %s",
+            "bodymod.status.empty": "(natural)",
+            "bodymod.tooltip.fits": "Fits: %s",
+            "bodymod.tooltip.active": "Has an active ability",
+            "bodymod.tooltip.hand_hint": "Right-click the bench: main hand = right side, off hand = left side",
+            "bodymod.portal.blue": "Blue portal placed",
+            "bodymod.portal.orange": "Orange portal placed",
+            "bodymod.portal.no_surface": "No suitable surface",
+            "bodymod.portal.cleared": "Portals closed",
+        },
+        "ru_ru": {
+            "block.bodymod.augment_bench": "Верстак аугментаций",
+            "itemGroup.bodymod": "Мастерская тела",
+            "key.categories.bodymod": "Мастерская тела",
+            "key.bodymod.right_arm": "Способность правой руки",
+            "key.bodymod.left_arm": "Способность левой руки",
+            "key.bodymod.legs": "Способность ног",
+            "bodymod.kind.head": "Голова", "bodymod.kind.torso": "Торс",
+            "bodymod.kind.arm": "Рука", "bodymod.kind.leg": "Нога",
+            "bodymod.slot.head": "Голова", "bodymod.slot.torso": "Торс",
+            "bodymod.slot.left_arm": "Левая рука", "bodymod.slot.right_arm": "Правая рука",
+            "bodymod.slot.left_leg": "Левая нога", "bodymod.slot.right_leg": "Правая нога",
+            "bodymod.installed": "Установлено: %s -> %s",
+            "bodymod.removed_all": "Все импланты сняты",
+            "bodymod.status.header": "=== Твои импланты ===",
+            "bodymod.status.line": "%s: %s",
+            "bodymod.status.empty": "(родная часть)",
+            "bodymod.tooltip.fits": "Подходит: %s",
+            "bodymod.tooltip.active": "Есть активная способность",
+            "bodymod.tooltip.hand_hint": "ПКМ по верстаку: основная рука = правая сторона, вторая рука = левая",
+            "bodymod.portal.blue": "Синий портал поставлен",
+            "bodymod.portal.orange": "Оранжевый портал поставлен",
+            "bodymod.portal.no_surface": "Нет подходящей поверхности",
+            "bodymod.portal.cleared": "Порталы закрыты",
+        },
+    }
+    for iid, _k, _c, en, ru, ed, rd, _r in IMPLANTS:
+        common["en_us"][f"item.bodymod.{iid}"] = en
+        common["en_us"][f"item.bodymod.{iid}.desc"] = ed
+        common["ru_ru"][f"item.bodymod.{iid}"] = ru
+        common["ru_ru"][f"item.bodymod.{iid}.desc"] = rd
+    for lang, d in common.items():
+        write_json(os.path.join(ASSETS, "lang", lang + ".json"), d)
+
+    print("OK:", len(IMPLANTS), "implants")
+
+
+if __name__ == "__main__":
+    main()

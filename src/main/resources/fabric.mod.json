@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "bodymod",
+  "version": "${version}",
+  "name": "Body Workshop",
+  "description": "Replace your body parts with implants at the Augment Bench: pistol arm, gravity arm, portal arm, rocket legs and more.",
+  "authors": ["You"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.example.bodymod.BodyMod"],
+    "client": ["com.example.bodymod.client.BodyModClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
