@@ -4,7 +4,13 @@ import java.util.HashMap;
 import java.util.Map;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityDimensions;
+import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.LightningEntity;
+import net.minecraft.entity.TntEntity;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.projectile.ProjectileUtil;
 import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
 import net.minecraft.particle.ParticleTypes;
@@ -22,6 +28,11 @@ import net.minecraft.world.RaycastContext;
 
 /** Серверная логика активных способностей. */
 public final class AbilityHandler {
+	/** Номер группы (клавиши) -> слот тела. Порядок совпадает с клавишами на клиенте. */
+	public static final BodySlot[] GROUP_SLOTS = {
+			BodySlot.RIGHT_ARM, BodySlot.LEFT_ARM, BodySlot.RIGHT_LEG,
+			BodySlot.LEFT_LEG, BodySlot.HEAD, BodySlot.TORSO };
+
 	private static final Map<String, Long> COOLDOWNS = new HashMap<>();
 
 	private AbilityHandler() {
@@ -35,15 +46,10 @@ public final class AbilityHandler {
 		if (player.isSpectator() || !player.isAlive()) {
 			return;
 		}
-		BodySlot slot = switch (group) {
-			case 0 -> BodySlot.RIGHT_ARM;
-			case 1 -> BodySlot.LEFT_ARM;
-			case 2 -> legSlotWithAbility(player);
-			default -> null;
-		};
-		if (slot == null) {
+		if (group < 0 || group >= GROUP_SLOTS.length) {
 			return;
 		}
+		BodySlot slot = GROUP_SLOTS[group];
 		Implant implant = BodyData.get(player, slot);
 		if (implant == null || implant.ability == Ability.NONE) {
 			return;
@@ -67,21 +73,21 @@ public final class AbilityHandler {
 			case PORTAL -> PortalManager.shoot(player, world);
 			case FLAME -> flame(player, world);
 			case BLADE -> blade(player, world);
+			case GRAPPLE -> grapple(player, world);
+			case LIGHTNING -> lightning(player, world);
+			case FREEZE -> freeze(player, world);
+			case GRENADE -> grenade(player, world);
+			case MEDIC -> medic(player, world);
 			case DASH -> dash(player, world);
 			case ROCKET -> rocket(player, world);
+			case STOMP -> blast(player, world, 5.0, 5.0f, 1.2);
+			case BLINK -> blink(player, world);
+			case SONAR -> sonar(player, world);
+			case OVERDRIVE -> overdrive(player, world);
+			case SHOCKWAVE -> blast(player, world, 6.0, 6.0f, 1.6);
 			default -> {
 			}
 		}
-	}
-
-	private static BodySlot legSlotWithAbility(ServerPlayerEntity player) {
-		for (BodySlot s : new BodySlot[] { BodySlot.RIGHT_LEG, BodySlot.LEFT_LEG }) {
-			Implant i = BodyData.get(player, s);
-			if (i != null && i.ability != Ability.NONE) {
-				return s;
-			}
-		}
-		return null;
 	}
 
 	/** Толкнуть сущность (с отправкой пакета игроку). */
@@ -95,6 +101,24 @@ public final class AbilityHandler {
 
 	private static void sound(ServerWorld world, ServerPlayerEntity p, SoundEvent ev, float pitch) {
 		world.playSound(null, p.getX(), p.getY(), p.getZ(), ev, SoundCategory.PLAYERS, 1.0f, pitch);
+	}
+
+	/** Точка, в которую целится игрок (сущность или блок), либо null. */
+	private static Vec3d aimPoint(ServerPlayerEntity player, ServerWorld world, double range) {
+		Vec3d start = player.getEyePos();
+		Vec3d dir = player.getRotationVec(1.0f);
+		Vec3d end = start.add(dir.multiply(range));
+		BlockHitResult block = world.raycast(new RaycastContext(start, end,
+				RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, player));
+		boolean hitBlock = block.getType() != HitResult.Type.MISS;
+		Vec3d limit = hitBlock ? block.getPos() : end;
+		EntityHitResult eh = ProjectileUtil.raycast(player, start, limit,
+				player.getBoundingBox().stretch(dir.multiply(range)).expand(1.0),
+				e -> !e.isSpectator() && e.canHit(), start.squaredDistanceTo(limit));
+		if (eh != null) {
+			return eh.getPos();
+		}
+		return hitBlock ? block.getPos() : null;
 	}
 
 	// ---------------- Пистолет ----------------
@@ -181,6 +205,31 @@ public final class AbilityHandler {
 		sound(world, player, SoundEvents.ENTITY_BLAZE_SHOOT, 1.2f);
 	}
 
+	// ---------------- Ледяной луч ----------------
+	private static void freeze(ServerPlayerEntity player, ServerWorld world) {
+		Vec3d eye = player.getEyePos();
+		Vec3d dir = player.getRotationVec(1.0f);
+		double range = 12;
+
+		for (double d = 0.8; d <= range; d += 0.8) {
+			Vec3d p = eye.add(dir.multiply(d)).add(0, -0.3, 0);
+			double spread = 0.03 + d * 0.025;
+			world.spawnParticles(ParticleTypes.SNOWFLAKE, p.x, p.y, p.z, 2, spread, spread, spread, 0.01);
+		}
+
+		Box box = player.getBoundingBox().stretch(dir.multiply(range)).expand(2);
+		for (Entity e : world.getOtherEntities(player, box, x -> x instanceof LivingEntity && !x.isSpectator())) {
+			Vec3d to = e.getPos().add(0, e.getHeight() / 2.0, 0).subtract(eye);
+			if (to.length() > range || to.normalize().dotProduct(dir) < 0.92) {
+				continue;
+			}
+			LivingEntity living = (LivingEntity) e;
+			living.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 80, 3));
+			living.damage(world.getDamageSources().playerAttack(player), 1.0f);
+		}
+		sound(world, player, SoundEvents.BLOCK_GLASS_BREAK, 1.8f);
+	}
+
 	// ---------------- Лезвие ----------------
 	private static void blade(ServerPlayerEntity player, ServerWorld world) {
 		Vec3d eye = player.getEyePos();
@@ -198,6 +247,66 @@ public final class AbilityHandler {
 		Vec3d at = eye.add(dir.multiply(1.8));
 		world.spawnParticles(ParticleTypes.SWEEP_ATTACK, at.x, at.y - 0.3, at.z, 1, 0, 0, 0, 0);
 		sound(world, player, SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, 1.0f);
+	}
+
+	// ---------------- Крюк-кошка ----------------
+	private static void grapple(ServerPlayerEntity player, ServerWorld world) {
+		Vec3d target = aimPoint(player, world, 40);
+		if (target == null) {
+			return;
+		}
+		Vec3d from = player.getPos().add(0, 1.0, 0);
+		Vec3d to = target.subtract(from);
+		double dist = to.length();
+		if (dist < 1.5) {
+			return;
+		}
+		Vec3d v = to.normalize().multiply(Math.min(2.4, 0.9 + dist * 0.06)).add(0, 0.25, 0);
+		push(player, v);
+		player.fallDistance = 0;
+
+		Vec3d eye = player.getEyePos();
+		Vec3d line = target.subtract(eye);
+		double len = line.length();
+		Vec3d step = line.normalize();
+		for (double d = 1.0; d < len; d += 1.0) {
+			Vec3d p = eye.add(step.multiply(d));
+			world.spawnParticles(ParticleTypes.END_ROD, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+		}
+		sound(world, player, SoundEvents.ENTITY_FISHING_BOBBER_THROW, 0.8f);
+	}
+
+	// ---------------- Молния ----------------
+	private static void lightning(ServerPlayerEntity player, ServerWorld world) {
+		Vec3d target = aimPoint(player, world, 40);
+		if (target == null) {
+			return;
+		}
+		LightningEntity bolt = EntityType.LIGHTNING_BOLT.create(world);
+		if (bolt != null) {
+			bolt.refreshPositionAfterTeleport(target);
+			bolt.setChanneler(player);
+			world.spawnEntity(bolt);
+		}
+	}
+
+	// ---------------- Граната ----------------
+	private static void grenade(ServerPlayerEntity player, ServerWorld world) {
+		Vec3d eye = player.getEyePos();
+		Vec3d dir = player.getRotationVec(1.0f);
+		TntEntity tnt = new TntEntity(world, eye.x, eye.y - 0.2, eye.z, player);
+		tnt.setFuse(30);
+		tnt.setVelocity(dir.multiply(1.6).add(0, 0.15, 0));
+		world.spawnEntity(tnt);
+		sound(world, player, SoundEvents.ENTITY_SNOWBALL_THROW, 0.7f);
+	}
+
+	// ---------------- Лечение ----------------
+	private static void medic(ServerPlayerEntity player, ServerWorld world) {
+		player.heal(8.0f);
+		player.addStatusEffect(new StatusEffectInstance(StatusEffects.REGENERATION, 100, 1));
+		world.spawnParticles(ParticleTypes.HEART, player.getX(), player.getY() + 1.2, player.getZ(), 8, 0.4, 0.4, 0.4, 0.05);
+		sound(world, player, SoundEvents.ENTITY_PLAYER_LEVELUP, 1.4f);
 	}
 
 	// ---------------- Рывок ----------------
@@ -221,5 +330,74 @@ public final class AbilityHandler {
 		world.spawnParticles(ParticleTypes.FLAME, player.getX(), player.getY(), player.getZ(), 25, 0.25, 0.05, 0.25, 0.08);
 		world.spawnParticles(ParticleTypes.SMOKE, player.getX(), player.getY(), player.getZ(), 10, 0.25, 0.05, 0.25, 0.05);
 		sound(world, player, SoundEvents.ENTITY_FIREWORK_ROCKET_LAUNCH, 1.0f);
+	}
+
+	// ---------------- Блинк ----------------
+	private static void blink(ServerPlayerEntity player, ServerWorld world) {
+		Vec3d start = player.getPos();
+		Vec3d dir = player.getRotationVec(1.0f);
+		EntityDimensions dims = player.getDimensions(player.getPose());
+		for (double d = 12; d >= 2; d -= 1) {
+			Vec3d t = start.add(dir.multiply(d));
+			if (!world.isSpaceEmpty(player, dims.getBoxAt(t.x, t.y, t.z))) {
+				continue;
+			}
+			world.spawnParticles(ParticleTypes.REVERSE_PORTAL, start.x, start.y + 1, start.z, 30, 0.3, 0.6, 0.3, 0.1);
+			player.networkHandler.requestTeleport(t.x, t.y, t.z, player.getYaw(), player.getPitch());
+			player.fallDistance = 0;
+			world.spawnParticles(ParticleTypes.REVERSE_PORTAL, t.x, t.y + 1, t.z, 30, 0.3, 0.6, 0.3, 0.1);
+			world.playSound(null, t.x, t.y, t.z, SoundEvents.ENTITY_ENDERMAN_TELEPORT, SoundCategory.PLAYERS, 1.0f, 1.4f);
+			return;
+		}
+	}
+
+	// ---------------- Ударная волна (торс и ноги-топтуны) ----------------
+	private static void blast(ServerPlayerEntity player, ServerWorld world, double radius, float damage, double strength) {
+		for (LivingEntity e : world.getEntitiesByClass(LivingEntity.class, player.getBoundingBox().expand(radius),
+				x -> x != player && x.isAlive() && !x.isSpectator())) {
+			if (e.squaredDistanceTo(player) > radius * radius) {
+				continue;
+			}
+			Vec3d away = e.getPos().subtract(player.getPos());
+			Vec3d h = new Vec3d(away.x, 0, away.z);
+			h = h.lengthSquared() < 0.01 ? Vec3d.ZERO : h.normalize();
+			e.damage(world.getDamageSources().playerAttack(player), damage);
+			push(e, h.multiply(strength).add(0, 0.6, 0));
+		}
+		for (int r = 1; r <= (int) radius; r++) {
+			for (int i = 0; i < 16; i++) {
+				double a = 2 * Math.PI * i / 16;
+				world.spawnParticles(ParticleTypes.CLOUD,
+						player.getX() + Math.cos(a) * r, player.getY() + 0.2, player.getZ() + Math.sin(a) * r,
+						1, 0.1, 0.05, 0.1, 0.02);
+			}
+		}
+		world.spawnParticles(ParticleTypes.EXPLOSION, player.getX(), player.getY() + 0.5, player.getZ(), 3, 0.8, 0.2, 0.8, 0);
+		sound(world, player, SoundEvents.BLOCK_ANVIL_LAND, 0.6f);
+	}
+
+	// ---------------- Сонар ----------------
+	private static void sonar(ServerPlayerEntity player, ServerWorld world) {
+		for (LivingEntity e : world.getEntitiesByClass(LivingEntity.class, player.getBoundingBox().expand(24),
+				x -> x != player && x.isAlive() && !x.isSpectator())) {
+			if (e.squaredDistanceTo(player) <= 24 * 24) {
+				e.addStatusEffect(new StatusEffectInstance(StatusEffects.GLOWING, 160, 0, false, false, false));
+			}
+		}
+		for (int i = 0; i < 40; i++) {
+			double a = 2 * Math.PI * i / 40;
+			world.spawnParticles(ParticleTypes.END_ROD,
+					player.getX() + Math.cos(a) * 3, player.getY() + 1.0, player.getZ() + Math.sin(a) * 3,
+					1, 0, 0, 0, 0.02);
+		}
+		sound(world, player, SoundEvents.BLOCK_BEACON_ACTIVATE, 1.6f);
+	}
+
+	// ---------------- Форсаж ----------------
+	private static void overdrive(ServerPlayerEntity player, ServerWorld world) {
+		player.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, 200, 1));
+		player.addStatusEffect(new StatusEffectInstance(StatusEffects.STRENGTH, 200, 0));
+		world.spawnParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), player.getY() + 1.0, player.getZ(), 30, 0.4, 0.8, 0.4, 0.1);
+		sound(world, player, SoundEvents.BLOCK_BEACON_POWER_SELECT, 1.2f);
 	}
 }

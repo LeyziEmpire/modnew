@@ -2,28 +2,35 @@ package com.example.bodymod.client;
 
 import org.lwjgl.glfw.GLFW;
 
+import com.example.bodymod.AbilityHandler;
+import com.example.bodymod.BodySlot;
+import com.example.bodymod.BodyStatePayload;
 import com.example.bodymod.UseAbilityPayload;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.text.Text;
 
 public class BodyModClient implements ClientModInitializer {
 	private static final String CATEGORY = "key.categories.bodymod";
-	private static final KeyBinding[] KEYS = new KeyBinding[3];
+	/** Порядок совпадает с AbilityHandler.GROUP_SLOTS. */
+	private static final String[] KEY_NAMES = { "right_arm", "left_arm", "right_leg", "left_leg", "head", "torso" };
+	private static final int[] KEY_DEFAULTS = {
+			GLFW.GLFW_KEY_R, GLFW.GLFW_KEY_G, GLFW.GLFW_KEY_V,
+			GLFW.GLFW_KEY_B, GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_X };
+	private static final KeyBinding[] KEYS = new KeyBinding[KEY_NAMES.length];
 
 	@Override
 	public void onInitializeClient() {
-		// 0 = правая рука (R), 1 = левая рука (G), 2 = ноги (V)
-		KEYS[0] = KeyBindingHelper.registerKeyBinding(
-				new KeyBinding("key.bodymod.right_arm", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_R, CATEGORY));
-		KEYS[1] = KeyBindingHelper.registerKeyBinding(
-				new KeyBinding("key.bodymod.left_arm", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY));
-		KEYS[2] = KeyBindingHelper.registerKeyBinding(
-				new KeyBinding("key.bodymod.legs", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, CATEGORY));
+		for (int i = 0; i < KEYS.length; i++) {
+			KEYS[i] = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+					"key.bodymod." + KEY_NAMES[i], InputUtil.Type.KEYSYM, KEY_DEFAULTS[i], CATEGORY));
+		}
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			for (int i = 0; i < KEYS.length; i++) {
@@ -39,5 +46,26 @@ public class BodyModClient implements ClientModInitializer {
 				}
 			}
 		});
+
+		// Сервер прислал состояние имплантов: открыть меню или обновить уже открытое
+		ClientPlayNetworking.registerGlobalReceiver(BodyStatePayload.ID, (payload, context) -> {
+			MinecraftClient client = context.client();
+			String[] state = BenchScreen.parse(payload.data());
+			if (client.currentScreen instanceof BenchScreen screen) {
+				screen.setState(state);
+			} else if (payload.open()) {
+				client.setScreen(new BenchScreen(state));
+			}
+		});
+	}
+
+	/** Название клавиши способности для слота (или null, если слот без клавиши). */
+	public static Text keyFor(BodySlot slot) {
+		for (int i = 0; i < AbilityHandler.GROUP_SLOTS.length; i++) {
+			if (AbilityHandler.GROUP_SLOTS[i] == slot) {
+				return KEYS[i].getBoundKeyLocalizedText();
+			}
+		}
+		return null;
 	}
 }

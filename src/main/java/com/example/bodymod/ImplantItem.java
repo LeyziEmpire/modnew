@@ -27,8 +27,5 @@ public class ImplantItem extends Item {
 		if (implant.ability != Ability.NONE) {
 			tooltip.add(Text.translatable("bodymod.tooltip.active").formatted(Formatting.GOLD));
 		}
-		if (implant.kind == PartKind.ARM || implant.kind == PartKind.LEG) {
-			tooltip.add(Text.translatable("bodymod.tooltip.hand_hint").formatted(Formatting.DARK_GRAY));
-		}
 	}
 }

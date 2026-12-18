@@ -1,9 +1,9 @@
 package com.example.bodymod;
 
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -36,10 +36,15 @@ public class BodyMod implements ModInitializer {
 				})
 				.build());
 
-		// Клиент -> сервер: нажатие клавиши способности
+		// Сеть
 		PayloadTypeRegistry.playC2S().register(UseAbilityPayload.ID, UseAbilityPayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(BenchActionPayload.ID, BenchActionPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(BodyStatePayload.ID, BodyStatePayload.CODEC);
+
 		ServerPlayNetworking.registerGlobalReceiver(UseAbilityPayload.ID, (payload, context) ->
 				AbilityHandler.handle(context.player(), payload.group(), payload.first()));
+		ServerPlayNetworking.registerGlobalReceiver(BenchActionPayload.ID, (payload, context) ->
+				BenchService.handle(context.player(), payload.slot(), payload.implant()));
 
 		// Пассивные баффы раз в секунду + порталы каждый тик
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -64,6 +69,7 @@ public class BodyMod implements ModInitializer {
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			PortalManager.clear();
 			AbilityHandler.clear();
+			BenchService.clear();
 		});
 	}
 }
