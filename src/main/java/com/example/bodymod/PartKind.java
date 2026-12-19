@@ -7,7 +7,7 @@ import net.minecraft.text.Text;
 
 /** Какой тип части тела заменяет имплант. */
 public enum PartKind {
-	HEAD, TORSO, ARM, LEG;
+	HEAD, TORSO, SPINE, ARM, LEG;
 
 	public MutableText displayName() {
 		return Text.translatable("bodymod.kind." + name().toLowerCase(Locale.ROOT));

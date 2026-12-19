@@ -31,7 +31,7 @@ public final class AbilityHandler {
 	/** Номер группы (клавиши) -> слот тела. Порядок совпадает с клавишами на клиенте. */
 	public static final BodySlot[] GROUP_SLOTS = {
 			BodySlot.RIGHT_ARM, BodySlot.LEFT_ARM, BodySlot.RIGHT_LEG,
-			BodySlot.LEFT_LEG, BodySlot.HEAD, BodySlot.TORSO };
+			BodySlot.LEFT_LEG, BodySlot.HEAD, BodySlot.TORSO, BodySlot.SPINE };
 
 	private static final Map<String, Long> COOLDOWNS = new HashMap<>();
 
@@ -85,6 +85,15 @@ public final class AbilityHandler {
 			case SONAR -> sonar(player, world);
 			case OVERDRIVE -> overdrive(player, world);
 			case SHOCKWAVE -> blast(player, world, 6.0, 6.0f, 1.6);
+			case SANDEVISTAN -> SandevistanManager.activate(player, 160, 20);
+			case APOGEUS -> SandevistanManager.activate(player, 240, 30);
+			case OPTIC -> optic(player, world);
+			case EMP -> emp(player, world);
+			case ADRENALINE -> adrenaline(player, world);
+			case RAILGUN -> railgun(player, world);
+			case SHIELD -> shield(player, world);
+			case TOXIN -> toxin(player, world);
+			case HOVER -> hover(player, world);
 			default -> {
 			}
 		}
@@ -391,6 +400,111 @@ public final class AbilityHandler {
 					1, 0, 0, 0, 0.02);
 		}
 		sound(world, player, SoundEvents.BLOCK_BEACON_ACTIVATE, 1.6f);
+	}
+
+	// ---------------- Оптический камуфляж ----------------
+	private static void optic(ServerPlayerEntity player, ServerWorld world) {
+		player.addStatusEffect(new StatusEffectInstance(StatusEffects.INVISIBILITY, 200, 0, false, false, true));
+		world.spawnParticles(ParticleTypes.SMOKE, player.getX(), player.getY() + 1.0, player.getZ(), 25, 0.3, 0.7, 0.3, 0.02);
+		sound(world, player, SoundEvents.BLOCK_BEACON_DEACTIVATE, 1.6f);
+	}
+
+	// ---------------- ЭМИ ----------------
+	private static void emp(ServerPlayerEntity player, ServerWorld world) {
+		double radius = 10;
+		for (LivingEntity e : world.getEntitiesByClass(LivingEntity.class, player.getBoundingBox().expand(radius),
+				x -> x != player && x.isAlive() && !x.isSpectator())) {
+			if (e.squaredDistanceTo(player) > radius * radius) {
+				continue;
+			}
+			e.addStatusEffect(new StatusEffectInstance(StatusEffects.WEAKNESS, 120, 1));
+			e.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 120, 2));
+			e.damage(world.getDamageSources().playerAttack(player), 2.0f);
+		}
+		for (int i = 0; i < 48; i++) {
+			double a = 2 * Math.PI * i / 48;
+			for (int r = 2; r <= 10; r += 4) {
+				world.spawnParticles(ParticleTypes.ELECTRIC_SPARK,
+						player.getX() + Math.cos(a) * r, player.getY() + 1.0, player.getZ() + Math.sin(a) * r,
+						1, 0.1, 0.3, 0.1, 0.05);
+			}
+		}
+		sound(world, player, SoundEvents.BLOCK_BEACON_POWER_SELECT, 0.6f);
+	}
+
+	// ---------------- Адреналин ----------------
+	private static void adrenaline(ServerPlayerEntity player, ServerWorld world) {
+		player.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, 160, 1));
+		player.addStatusEffect(new StatusEffectInstance(StatusEffects.REGENERATION, 160, 1));
+		player.addStatusEffect(new StatusEffectInstance(StatusEffects.ABSORPTION, 400, 0));
+		world.spawnParticles(ParticleTypes.HEART, player.getX(), player.getY() + 1.2, player.getZ(), 10, 0.4, 0.5, 0.4, 0.05);
+		sound(world, player, SoundEvents.ENTITY_PLAYER_LEVELUP, 0.7f);
+	}
+
+	// ---------------- Рельсотрон (пробивает всё) ----------------
+	private static void railgun(ServerPlayerEntity player, ServerWorld world) {
+		Vec3d start = player.getEyePos();
+		Vec3d dir = player.getRotationVec(1.0f);
+		double range = 64;
+		Vec3d end = start.add(dir.multiply(range));
+		BlockHitResult block = world.raycast(new RaycastContext(start, end,
+				RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, player));
+		Vec3d limit = block.getType() == HitResult.Type.MISS ? end : block.getPos();
+
+		Box box = player.getBoundingBox().stretch(dir.multiply(range)).expand(1.0);
+		for (Entity e : world.getOtherEntities(player, box, x -> !x.isSpectator() && x.canHit())) {
+			if (e.getBoundingBox().expand(e.getTargetingMargin()).raycast(start, limit).isPresent()) {
+				e.damage(world.getDamageSources().playerAttack(player), 14.0f);
+			}
+		}
+
+		double dist = start.distanceTo(limit);
+		for (double d = 1.0; d < dist; d += 0.5) {
+			Vec3d p = start.add(dir.multiply(d));
+			world.spawnParticles(ParticleTypes.END_ROD, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+			world.spawnParticles(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, 1, 0.05, 0.05, 0.05, 0.02);
+		}
+		sound(world, player, SoundEvents.ENTITY_FIREWORK_ROCKET_BLAST, 0.6f);
+	}
+
+	// ---------------- Щит ----------------
+	private static void shield(ServerPlayerEntity player, ServerWorld world) {
+		player.addStatusEffect(new StatusEffectInstance(StatusEffects.ABSORPTION, 200, 1));
+		player.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, 100, 2));
+		world.spawnParticles(ParticleTypes.ENCHANTED_HIT, player.getX(), player.getY() + 1.0, player.getZ(), 30, 0.5, 0.8, 0.5, 0.1);
+		sound(world, player, SoundEvents.BLOCK_BEACON_POWER_SELECT, 1.4f);
+	}
+
+	// ---------------- Токсичное облако ----------------
+	private static void toxin(ServerPlayerEntity player, ServerWorld world) {
+		Vec3d eye = player.getEyePos();
+		Vec3d dir = player.getRotationVec(1.0f);
+		double range = 8;
+
+		for (double d = 0.8; d <= range; d += 0.8) {
+			Vec3d p = eye.add(dir.multiply(d)).add(0, -0.3, 0);
+			double spread = 0.05 + d * 0.05;
+			world.spawnParticles(ParticleTypes.COMPOSTER, p.x, p.y, p.z, 2, spread, spread, spread, 0.01);
+		}
+		Box box = player.getBoundingBox().stretch(dir.multiply(range)).expand(2);
+		for (Entity e : world.getOtherEntities(player, box, x -> x instanceof LivingEntity && !x.isSpectator())) {
+			Vec3d to = e.getPos().add(0, e.getHeight() / 2.0, 0).subtract(eye);
+			if (to.length() > range || to.normalize().dotProduct(dir) < 0.88) {
+				continue;
+			}
+			((LivingEntity) e).addStatusEffect(new StatusEffectInstance(StatusEffects.POISON, 100, 1));
+		}
+		sound(world, player, SoundEvents.ENTITY_SLIME_SQUISH, 0.8f);
+	}
+
+	// ---------------- Ховер-прыжок ----------------
+	private static void hover(ServerPlayerEntity player, ServerWorld world) {
+		Vec3d v = player.getVelocity();
+		push(player, new Vec3d(v.x * 0.3, 0.75, v.z * 0.3));
+		player.fallDistance = 0;
+		player.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOW_FALLING, 100, 0, false, false, true));
+		world.spawnParticles(ParticleTypes.CLOUD, player.getX(), player.getY(), player.getZ(), 15, 0.3, 0.05, 0.3, 0.05);
+		sound(world, player, SoundEvents.ENTITY_PLAYER_ATTACK_KNOCKBACK, 0.7f);
 	}
 
 	// ---------------- Форсаж ----------------

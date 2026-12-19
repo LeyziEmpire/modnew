@@ -71,11 +71,24 @@ public class BenchScreen extends Screen {
 			case LEFT_ARM -> new int[] { cx + 20, fy + 30, 18, 56 };
 			case RIGHT_LEG -> new int[] { cx - 18, fy + 88, 17, 52 };
 			case LEFT_LEG -> new int[] { cx + 1, fy + 88, 17, 52 };
+			case SPINE -> new int[] { cx - 8, fy + 56, 16, 28 };
 		};
 	}
 
 	private static boolean in(double mx, double my, int x, int y, int w, int h) {
 		return mx >= x && mx < x + w && my >= y && my < y + h;
+	}
+
+	/** Индекс слота под курсором (позвоночник лежит поверх торса, поэтому ищем с конца). */
+	private int slotAt(double mx, double my) {
+		BodySlot[] slots = BodySlot.values();
+		for (int i = slots.length - 1; i >= 0; i--) {
+			int[] r = partRect(slots[i]);
+			if (in(mx, my, r[0], r[1], r[2], r[3])) {
+				return i;
+			}
+		}
+		return -1;
 	}
 
 	private int listX() {
@@ -160,9 +173,10 @@ public class BenchScreen extends Screen {
 
 		// фигура
 		BodySlot[] slots = BodySlot.values();
+		int hoverIdx = slotAt(mx, my);
 		for (int i = 0; i < slots.length; i++) {
 			int[] r = partRect(slots[i]);
-			boolean hovered = in(mx, my, r[0], r[1], r[2], r[3]);
+			boolean hovered = i == hoverIdx;
 			Implant implant = installedIn(i);
 
 			int bg = i == selected ? 0xFF2A6FB0 : hovered ? 0xFF3A4060 : 0xFF2A2D3A;
@@ -171,7 +185,8 @@ public class BenchScreen extends Screen {
 			ctx.drawBorder(r[0], r[1], r[2], r[3], border);
 
 			if (implant != null) {
-				ctx.drawItem(new ItemStack(ModItems.get(implant)), r[0] + r[2] / 2 - 8, r[1] + r[3] / 2 - 8);
+				int iconY = slots[i] == BodySlot.TORSO ? r[1] + 5 : r[1] + r[3] / 2 - 8;
+				ctx.drawItem(new ItemStack(ModItems.get(implant)), r[0] + r[2] / 2 - 8, iconY);
 			}
 
 			if (hovered) {
@@ -276,14 +291,11 @@ public class BenchScreen extends Screen {
 	public boolean mouseClicked(double mx, double my, int button) {
 		if (button == 0) {
 			// части тела
-			BodySlot[] slots = BodySlot.values();
-			for (int i = 0; i < slots.length; i++) {
-				int[] r = partRect(slots[i]);
-				if (in(mx, my, r[0], r[1], r[2], r[3])) {
-					selected = i;
-					scroll = 0;
-					return true;
-				}
+			int partIdx = slotAt(mx, my);
+			if (partIdx >= 0) {
+				selected = partIdx;
+				scroll = 0;
+				return true;
 			}
 			// снять всё
 			int[] ra = removeAllRect();

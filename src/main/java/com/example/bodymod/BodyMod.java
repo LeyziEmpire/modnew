@@ -1,6 +1,11 @@
 package com.example.bodymod;
 
+import java.util.List;
+import java.util.stream.Collectors;
+
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.recipe.RecipeEntry;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -49,6 +54,7 @@ public class BodyMod implements ModInitializer {
 		// Пассивные баффы раз в секунду + порталы каждый тик
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			PortalManager.tick(server);
+			SandevistanManager.tick(server);
 			if (server.getTicks() % 20 == 0) {
 				for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
 					BodyData.applyPassives(player);
@@ -70,6 +76,15 @@ public class BodyMod implements ModInitializer {
 			PortalManager.clear();
 			AbilityHandler.clear();
 			BenchService.clear();
+			SandevistanManager.clear();
+		});
+
+		// Все рецепты мода открываются игроку при входе (видны в книге рецептов и JEI)
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+			List<RecipeEntry<?>> recipes = server.getRecipeManager().values().stream()
+					.filter(entry -> entry.id().getNamespace().equals(MOD_ID))
+					.collect(Collectors.toList());
+			handler.player.unlockRecipes(recipes);
 		});
 	}
 }

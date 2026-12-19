@@ -12,7 +12,8 @@ public enum BodySlot {
 	LEFT_ARM(PartKind.ARM),
 	RIGHT_ARM(PartKind.ARM),
 	LEFT_LEG(PartKind.LEG),
-	RIGHT_LEG(PartKind.LEG);
+	RIGHT_LEG(PartKind.LEG),
+	SPINE(PartKind.SPINE);
 
 	public final PartKind kind;
 

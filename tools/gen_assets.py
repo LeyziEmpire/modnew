@@ -105,6 +105,45 @@ IMPLANTS = [
     ("sprinter_legs", "leg", (255, 200, 90), "Sprinter Legs", "Ноги-спринтеры",
      "Speed II", "Скорость II",
      ["iron_boots", "sugar", "sugar", "sugar", "redstone", "gold_ingot"]),
+
+    # ---- позвоночник ----
+    ("sandevistan", "spine", (255, 60, 90), "Sandevistan", "Сандевистан",
+     "Active: slows time around you (20 blocks) and makes you super fast for 8 s. Brief weakness afterwards.",
+     "Активно: замедляет время вокруг (20 блоков), а ты становишься сверхбыстрым на 8 с. После — короткая слабость.",
+     ["clock", "ender_eye", "redstone_block", "diamond", "iron_ingot", "sugar"]),
+    ("apogeus_sandevistan", "spine", (255, 200, 60), "Apogeus Sandevistan", "Сандевистан «Апогей»",
+     "Upgraded: 12 s, 30 block radius, faster recharge.",
+     "Улучшенный: 12 с, радиус 30 блоков, быстрее перезарядка.",
+     ["bodymod:sandevistan", "diamond_block", "redstone_block", "netherite_scrap"]),
+    ("reflex_spine", "spine", (90, 230, 255), "Reflex Spine", "Рефлекторный позвоночник",
+     "Speed I, Haste I", "Скорость I, спешка I",
+     ["bone_block", "sugar", "redstone", "iron_ingot", "gold_ingot"]),
+    ("kinetic_spine", "spine", (255, 140, 60), "Kinetic Spine", "Кинетический позвоночник",
+     "Strength I, Resistance I", "Сила I, сопротивление I",
+     ["bone_block", "piston", "iron_block", "redstone"]),
+
+    # ---- ещё импланты ----
+    ("optic_camo", "head", (120, 255, 200), "Optic Camo", "Оптический камуфляж",
+     "Active: invisibility for 10 s.", "Активно: невидимость на 10 с.",
+     ["glass", "glass", "fermented_spider_eye", "ender_eye", "iron_ingot"]),
+    ("emp_chassis", "torso", (90, 160, 255), "EMP Chassis", "ЭМИ-каркас",
+     "Active: EMP, weakens and slows creatures within 10 blocks.", "Активно: ЭМИ, ослабляет и замедляет всех в 10 блоках.",
+     ["lightning_rod", "iron_block", "redstone_block", "ender_pearl"]),
+    ("adrenal_pump", "torso", (255, 90, 120), "Adrenal Pump", "Адреналиновый насос",
+     "Active: Resistance II, Regeneration II and absorption for 8 s.", "Активно: сопротивление II, регенерация II и поглощение на 8 с.",
+     ["golden_apple", "glistering_melon_slice", "redstone_block", "iron_ingot"]),
+    ("railgun_arm", "arm", (140, 255, 255), "Railgun Arm", "Рука-рельсотрон",
+     "Active: piercing shot through everything in line (14 damage).", "Активно: пробивающий выстрел сквозь всё на линии (14 урона).",
+     ["crossbow", "diamond", "redstone_block", "iron_block", "ender_pearl"]),
+    ("shield_arm", "arm", (200, 200, 255), "Shield Arm", "Рука-щит",
+     "Active: absorption hearts and Resistance III for 5 s.", "Активно: сердца поглощения и сопротивление III на 5 с.",
+     ["shield", "iron_block", "gold_ingot", "redstone"]),
+    ("toxin_arm", "arm", (120, 220, 60), "Toxin Arm", "Токсичная рука",
+     "Poison cloud: poisons creatures in front. Hold to spray.", "Ядовитое облако: травит всех впереди. Можно удерживать.",
+     ["poisonous_potato", "spider_eye", "fermented_spider_eye", "iron_ingot", "redstone"]),
+    ("hover_legs", "leg", (230, 230, 255), "Hover Legs", "Ховер-ноги",
+     "Active: hover jump with slow falling.", "Активно: ховер-прыжок с плавным падением.",
+     ["phantom_membrane", "phantom_membrane", "firework_rocket", "iron_boots", "redstone"]),
 ]
 
 
@@ -150,6 +189,13 @@ def mask_and_accent(kind):
     if kind == "arm":
         m = rect(2, 6, 11, 10) | rect(11, 4, 14, 11)
         return m, rect(6, 7, 8, 9)
+    if kind == "spine":
+        m = set()
+        for y in (1, 5, 9, 13):
+            m |= rect(5, y, 10, y + 2)
+            m |= rect(7, y + 3, 8, y + 3)
+        m |= rect(7, 1, 8, 14)
+        return m, rect(7, 1, 8, 14)
     m = rect(6, 1, 10, 10) | rect(5, 10, 13, 13)  # leg
     return m, rect(7, 3, 8, 7)
 
@@ -239,7 +285,7 @@ def main():
     for iid, _k, _c, _en, _ru, _ed, _rd, recipe in IMPLANTS:
         write_json(os.path.join(DATA, "recipe", iid + ".json"), {
             "type": "minecraft:crafting_shapeless", "category": "misc",
-            "ingredients": [{"item": MC + r} for r in recipe],
+            "ingredients": [{"item": r if ":" in r else MC + r} for r in recipe],
             "result": {"id": "bodymod:" + iid, "count": 1}})
 
     # lang
@@ -254,6 +300,11 @@ def main():
             "key.bodymod.left_leg": "Left leg ability",
             "key.bodymod.head": "Head ability",
             "key.bodymod.torso": "Torso ability",
+            "key.bodymod.spine": "Spine ability",
+            "bodymod.kind.spine": "Spine",
+            "bodymod.slot.spine": "Spine",
+            "bodymod.sandevistan.active": "Sandevistan: %s s",
+            "bodymod.sandevistan.end": "Sandevistan overheated",
             "bodymod.gui.remove": "Remove implant",
             "bodymod.gui.remove_all": "Remove all",
             "bodymod.gui.equipped": "equipped",
@@ -288,6 +339,11 @@ def main():
             "key.bodymod.left_leg": "Способность левой ноги",
             "key.bodymod.head": "Способность головы",
             "key.bodymod.torso": "Способность торса",
+            "key.bodymod.spine": "Способность позвоночника",
+            "bodymod.kind.spine": "Позвоночник",
+            "bodymod.slot.spine": "Позвоночник",
+            "bodymod.sandevistan.active": "Сандевистан: %s с",
+            "bodymod.sandevistan.end": "Сандевистан перегрелся",
             "bodymod.gui.remove": "Снять имплант",
             "bodymod.gui.remove_all": "Снять всё",
             "bodymod.gui.equipped": "установлен",

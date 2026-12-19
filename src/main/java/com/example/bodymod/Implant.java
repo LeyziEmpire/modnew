@@ -19,12 +19,21 @@ public enum Implant {
 	NEURAL_CORE(PartKind.HEAD, Ability.NONE, eff(StatusEffects.HASTE, 0), eff(StatusEffects.LUCK, 0)),
 	SONAR_VISOR(PartKind.HEAD, Ability.SONAR),
 	ABYSS_LENS(PartKind.HEAD, Ability.NONE, eff(StatusEffects.CONDUIT_POWER, 0)),
+	OPTIC_CAMO(PartKind.HEAD, Ability.OPTIC),
 
 	// ---- Торс ----
 	TITANIUM_RIBS(PartKind.TORSO, Ability.NONE, eff(StatusEffects.RESISTANCE, 0)),
 	REACTOR_HEART(PartKind.TORSO, Ability.NONE, eff(StatusEffects.HEALTH_BOOST, 1), eff(StatusEffects.REGENERATION, 0)),
 	OVERDRIVE_CORE(PartKind.TORSO, Ability.OVERDRIVE),
 	SHOCK_CHASSIS(PartKind.TORSO, Ability.SHOCKWAVE),
+	EMP_CHASSIS(PartKind.TORSO, Ability.EMP),
+	ADRENAL_PUMP(PartKind.TORSO, Ability.ADRENALINE),
+
+	// ---- Позвоночник ----
+	SANDEVISTAN(PartKind.SPINE, Ability.SANDEVISTAN),
+	APOGEUS_SANDEVISTAN(PartKind.SPINE, Ability.APOGEUS),
+	REFLEX_SPINE(PartKind.SPINE, Ability.NONE, eff(StatusEffects.SPEED, 0), eff(StatusEffects.HASTE, 0)),
+	KINETIC_SPINE(PartKind.SPINE, Ability.NONE, eff(StatusEffects.STRENGTH, 0), eff(StatusEffects.RESISTANCE, 0)),
 
 	// ---- Руки ----
 	PISTOL_ARM(PartKind.ARM, Ability.PISTOL),
@@ -38,6 +47,9 @@ public enum Implant {
 	FREEZE_ARM(PartKind.ARM, Ability.FREEZE),
 	GRENADE_ARM(PartKind.ARM, Ability.GRENADE),
 	MEDIC_ARM(PartKind.ARM, Ability.MEDIC),
+	RAILGUN_ARM(PartKind.ARM, Ability.RAILGUN),
+	SHIELD_ARM(PartKind.ARM, Ability.SHIELD),
+	TOXIN_ARM(PartKind.ARM, Ability.TOXIN),
 
 	// ---- Ноги ----
 	SPRING_LEGS(PartKind.LEG, Ability.NONE, eff(StatusEffects.JUMP_BOOST, 1)),
@@ -48,7 +60,8 @@ public enum Implant {
 	FEATHER_LEGS(PartKind.LEG, Ability.NONE, eff(StatusEffects.SLOW_FALLING, 0)),
 	STOMP_LEGS(PartKind.LEG, Ability.STOMP),
 	BLINK_LEGS(PartKind.LEG, Ability.BLINK),
-	SPRINTER_LEGS(PartKind.LEG, Ability.NONE, eff(StatusEffects.SPEED, 1));
+	SPRINTER_LEGS(PartKind.LEG, Ability.NONE, eff(StatusEffects.SPEED, 1)),
+	HOVER_LEGS(PartKind.LEG, Ability.HOVER);
 
 	public final PartKind kind;
 	public final Ability ability;

@@ -23,7 +23,18 @@ public enum Ability {
 	SONAR(200, false),
 	// торс
 	OVERDRIVE(600, false),
-	SHOCKWAVE(120, false);
+	SHOCKWAVE(120, false),
+	EMP(160, false),
+	ADRENALINE(500, false),
+	// позвоночник
+	SANDEVISTAN(600, false),
+	APOGEUS(500, false),
+	// новые
+	OPTIC(300, false),
+	RAILGUN(50, false),
+	SHIELD(300, false),
+	TOXIN(8, true),
+	HOVER(100, false);
 
 	/** Перезарядка в тиках. */
 	public final int cooldown;

@@ -19,10 +19,10 @@ import net.minecraft.text.Text;
 public class BodyModClient implements ClientModInitializer {
 	private static final String CATEGORY = "key.categories.bodymod";
 	/** Порядок совпадает с AbilityHandler.GROUP_SLOTS. */
-	private static final String[] KEY_NAMES = { "right_arm", "left_arm", "right_leg", "left_leg", "head", "torso" };
+	private static final String[] KEY_NAMES = { "right_arm", "left_arm", "right_leg", "left_leg", "head", "torso", "spine" };
 	private static final int[] KEY_DEFAULTS = {
 			GLFW.GLFW_KEY_R, GLFW.GLFW_KEY_G, GLFW.GLFW_KEY_V,
-			GLFW.GLFW_KEY_B, GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_X };
+			GLFW.GLFW_KEY_B, GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_X, GLFW.GLFW_KEY_C };
 	private static final KeyBinding[] KEYS = new KeyBinding[KEY_NAMES.length];
 
 	@Override
